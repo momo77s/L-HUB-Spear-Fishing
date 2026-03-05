@@ -8,22 +8,21 @@ local rs = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local VirtualUser = game:GetService("VirtualUser")
 local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local FireRE = rs:WaitForChild("Remotes"):WaitForChild("FireRE")
 local FishRE = rs:WaitForChild("Remotes"):WaitForChild("FishRE")
 
--- Ambil data Fish dengan aman
 local success, ResFish = pcall(function()
     return require(rs:WaitForChild("Config"):WaitForChild("ResFish"))
 end)
 if not success then ResFish = {} end
 
 -- ========================================================
--- DESAIN UI MODERN & PREMIUM (RESIZABLE)
+-- DESAIN UI MODERN & PREMIUM (RESIZABLE & MEMORY)
 -- ========================================================
 local function loadLHubMain()
-    -- 1. Anti-AFK (Otomatis Aktif)
     LocalPlayer.Idled:Connect(function()
         VirtualUser:CaptureController()
         VirtualUser:ClickButton2(Vector2.new())
@@ -36,9 +35,12 @@ local function loadLHubMain()
     ScreenGui.Name = "LHubUI"
     ScreenGui.Parent = uiParent
 
-    -- Main Frame (Dark Premium)
+    -- Memori ukuran GUI
+    local currentWidth = 520
+    local currentSize = UDim2.new(0, currentWidth, 0, 320)
+
     local MainFrame = Instance.new("Frame")
-    MainFrame.Size = UDim2.new(0, 520, 0, 320)
+    MainFrame.Size = currentSize
     MainFrame.Position = UDim2.new(0.5, -260, 0.5, -160)
     MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
     MainFrame.Active = true
@@ -49,7 +51,7 @@ local function loadLHubMain()
     MainStroke.Color = Color3.fromRGB(0, 150, 255)
     MainStroke.Thickness = 1.5
 
-    -- Fitur Resize Handle (Di Pojok Kanan Bawah)
+    -- Handle Resize (Pojok Kanan Bawah)
     local ResizeHandle = Instance.new("TextButton")
     ResizeHandle.Size = UDim2.new(0, 20, 0, 20)
     ResizeHandle.Position = UDim2.new(1, -20, 1, -20)
@@ -79,14 +81,14 @@ local function loadLHubMain()
     UserInputService.InputChanged:Connect(function(input)
         if isResizing and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
             local delta = input.Position - dragStart
-            -- Limit ukuran terkecil dan terbesar biar UI nggak rusak
-            local newWidth = math.clamp(startSize.X + delta.X, 450, 800)
+            currentWidth = math.clamp(startSize.X + delta.X, 450, 800)
             local newHeight = math.clamp(startSize.Y + delta.Y, 280, 600)
-            MainFrame.Size = UDim2.new(0, newWidth, 0, newHeight)
+            currentSize = UDim2.new(0, currentWidth, 0, newHeight)
+            MainFrame.Size = currentSize
         end
     end)
 
-    -- Top Bar (Gradient)
+    -- Top Bar
     local TopBar = Instance.new("Frame")
     TopBar.Size = UDim2.new(1, 0, 0, 35)
     TopBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -150,6 +152,7 @@ local function loadLHubMain()
     TabContainer.BackgroundTransparency = 1
     TabContainer.Parent = MainFrame
 
+    -- Logika Minimize yang sudah di-fix
     local isHidden = false
     HideBtn.MouseButton1Click:Connect(function()
         isHidden = not isHidden
@@ -157,10 +160,12 @@ local function loadLHubMain()
         TabContainer.Visible = not isHidden
         ResizeHandle.Visible = not isHidden
         if isHidden then
-            MainFrame:TweenSize(UDim2.new(0, 520, 0, 35), "Out", "Quad", 0.3, true)
+            -- Pas ditutup, pertahankan lebar (currentWidth) tapi tingginya jadi 35
+            MainFrame:TweenSize(UDim2.new(0, currentWidth, 0, 35), "Out", "Quad", 0.3, true)
             HideBtn.Text = "+"
         else
-            MainFrame:TweenSize(UDim2.new(0, 520, 0, 320), "Out", "Quad", 0.3, true)
+            -- Pas dibuka, balik ke ukuran custom terakhir (currentSize)
+            MainFrame:TweenSize(currentSize, "Out", "Quad", 0.3, true)
             HideBtn.Text = "−"
         end
     end)
@@ -219,11 +224,8 @@ local function loadLHubMain()
         return box
     end
 
-    -- ========================================================
-    -- TAB 1: INFO & FITUR
-    -- ========================================================
+    -- TAB 1: INFO
     local InfoTab = createTab("Information", 0)
-    
     local InfoText = Instance.new("TextLabel")
     InfoText.Size = UDim2.new(1, 0, 1, 0)
     InfoText.BackgroundTransparency = 1
@@ -241,11 +243,8 @@ local function loadLHubMain()
     InfoText.TextYAlignment = Enum.TextYAlignment.Top
     InfoText.Parent = InfoTab
 
-    -- ========================================================
-    -- TAB 2: AUTO FARM AURA & SELL
-    -- ========================================================
+    -- TAB 2: AUTO FARM
     local FarmTab = createTab("Auto Farm", 40)
-    
     local RangeInp = createModernInput(FarmTab, "Aura Range (Default: 80)", 0)
 
     local TargetRow = Instance.new("Frame")
@@ -360,9 +359,7 @@ local function loadLHubMain()
     SellBtn.Parent = FarmTab
     Instance.new("UICorner", SellBtn).CornerRadius = UDim.new(0, 6)
 
-    -- ========================================================
-    -- LOGIKA CORE (BUG FIX: NEAREST TARGET LOGIC)
-    -- ========================================================
+    -- CORE LOGIC
     local isFarming = false
     local isAutoSelling = false
     local farmConnection = nil
@@ -416,14 +413,12 @@ local function loadLHubMain()
                             local fishRarity = tonumber(ResFish[obj.Name].Rarity) or 0
                             
                             if useBestRarity then
-                                -- Logic 1: Prioritaskan Rarity Tertinggi
                                 if fishRarity > highestRarity then
                                     highestRarity = fishRarity
                                     bestFish = obj
                                     bestFishPos = fishPos
                                 end
                             else
-                                -- Logic 2 (Bug Fix): Jangan asal 'break'. Cari yang TERDEKAT!
                                 if selectedRarityNumber == 0 or fishRarity == selectedRarityNumber then
                                     if distance < closestDistance then
                                         closestDistance = distance
@@ -497,7 +492,6 @@ local function loadLHubMain()
         end
     end
 
-    -- KONEKSI TOMBOL
     StartBtn.MouseButton1Click:Connect(function()
         isFarming = not isFarming
         DropdownScroll.Visible = false 
@@ -539,7 +533,6 @@ local function loadLHubMain()
         end
     end)
 
-    -- Inisialisasi Awal
     tabs[1].Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
     tabs[1].Btn.BackgroundColor3 = Color3.fromRGB(0, 120, 210)
     tabs[1].Frame.Visible = true
