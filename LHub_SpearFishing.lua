@@ -1,5 +1,5 @@
 -- ========================================================
--- L HUB | SPEAR FISHING [NEW BOSS]
+-- L HUB | SPEAR FISHING [NEW BOSS & ESP] v2.1
 -- ========================================================
 
 local Players = game:GetService("Players")
@@ -8,21 +8,19 @@ local rs = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local VirtualUser = game:GetService("VirtualUser")
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
 
 local LocalPlayer = Players.LocalPlayer
 local FireRE = rs:WaitForChild("Remotes"):WaitForChild("FireRE")
 local FishRE = rs:WaitForChild("Remotes"):WaitForChild("FishRE")
 
+-- Ambil data Fish dengan aman
 local success, ResFish = pcall(function()
     return require(rs:WaitForChild("Config"):WaitForChild("ResFish"))
 end)
 if not success then ResFish = {} end
 
--- ========================================================
--- DESAIN UI MODERN & PREMIUM (RESIZABLE & MEMORY)
--- ========================================================
 local function loadLHubMain()
+    -- Anti AFK
     LocalPlayer.Idled:Connect(function()
         VirtualUser:CaptureController()
         VirtualUser:ClickButton2(Vector2.new())
@@ -35,13 +33,12 @@ local function loadLHubMain()
     ScreenGui.Name = "LHubUI"
     ScreenGui.Parent = uiParent
 
-    -- Memori ukuran GUI
-    local currentWidth = 520
-    local currentSize = UDim2.new(0, currentWidth, 0, 320)
+    local currentWidth = 540
+    local currentSize = UDim2.new(0, currentWidth, 0, 340)
 
     local MainFrame = Instance.new("Frame")
     MainFrame.Size = currentSize
-    MainFrame.Position = UDim2.new(0.5, -260, 0.5, -160)
+    MainFrame.Position = UDim2.new(0.5, -270, 0.5, -170)
     MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 20)
     MainFrame.Active = true
     MainFrame.Draggable = true
@@ -51,7 +48,6 @@ local function loadLHubMain()
     MainStroke.Color = Color3.fromRGB(0, 150, 255)
     MainStroke.Thickness = 1.5
 
-    -- Handle Resize (Pojok Kanan Bawah)
     local ResizeHandle = Instance.new("TextButton")
     ResizeHandle.Size = UDim2.new(0, 20, 0, 20)
     ResizeHandle.Position = UDim2.new(1, -20, 1, -20)
@@ -88,7 +84,6 @@ local function loadLHubMain()
         end
     end)
 
-    -- Top Bar
     local TopBar = Instance.new("Frame")
     TopBar.Size = UDim2.new(1, 0, 0, 35)
     TopBar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
@@ -152,7 +147,6 @@ local function loadLHubMain()
     TabContainer.BackgroundTransparency = 1
     TabContainer.Parent = MainFrame
 
-    -- Logika Minimize yang sudah di-fix
     local isHidden = false
     HideBtn.MouseButton1Click:Connect(function()
         isHidden = not isHidden
@@ -160,11 +154,9 @@ local function loadLHubMain()
         TabContainer.Visible = not isHidden
         ResizeHandle.Visible = not isHidden
         if isHidden then
-            -- Pas ditutup, pertahankan lebar (currentWidth) tapi tingginya jadi 35
             MainFrame:TweenSize(UDim2.new(0, currentWidth, 0, 35), "Out", "Quad", 0.3, true)
             HideBtn.Text = "+"
         else
-            -- Pas dibuka, balik ke ukuran custom terakhir (currentSize)
             MainFrame:TweenSize(currentSize, "Out", "Quad", 0.3, true)
             HideBtn.Text = "−"
         end
@@ -230,10 +222,11 @@ local function loadLHubMain()
     InfoText.Size = UDim2.new(1, 0, 1, 0)
     InfoText.BackgroundTransparency = 1
     InfoText.RichText = true
-    InfoText.Text = "✨ <b>FITUR L HUB:</b>\n\n" ..
-                    "✔️ Auto Farm (Aura)\n" ..
+    InfoText.Text = "✨ <b>FITUR L HUB v2.1:</b>\n\n" ..
+                    "✔️ Auto Farm\n" ..
                     "✔️ Auto Sell\n" ..
-                    "✔️ Anti AFK\n\n\n" ..
+                    "✔️ Fish ESP (ESP Bos Only)\n" ..
+                    "✔️ Anti AFK\n\n" ..
                     "👤 Dibuat oleh: <b>L & Gemini AI</b>\n" ..
                     "🎵 TikTok: <b>@hahihe4</b>"
     InfoText.TextColor3 = Color3.fromRGB(220, 220, 220)
@@ -359,7 +352,112 @@ local function loadLHubMain()
     SellBtn.Parent = FarmTab
     Instance.new("UICorner", SellBtn).CornerRadius = UDim.new(0, 6)
 
-    -- CORE LOGIC
+    -- TAB 3: VISUALS (ESP)
+    local EspTab = createTab("Visuals", 80)
+    
+    local EspCheckBtn = Instance.new("TextButton")
+    EspCheckBtn.Size = UDim2.new(1, 0, 0, 45)
+    EspCheckBtn.Position = UDim2.new(0, 0, 0, 0)
+    EspCheckBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+    EspCheckBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+    EspCheckBtn.Text = "⬜ ESP Fish (Rarity 5+)"
+    EspCheckBtn.Font = Enum.Font.GothamBold
+    EspCheckBtn.TextSize = 14
+    EspCheckBtn.Parent = EspTab
+    Instance.new("UICorner", EspCheckBtn).CornerRadius = UDim.new(0, 6)
+    Instance.new("UIStroke", EspCheckBtn).Color = Color3.fromRGB(50, 50, 60)
+
+    -- ========================================================
+    -- LOGIKA CORE: FISH ESP
+    -- ========================================================
+    local isEspOn = false
+    local espFolder = Instance.new("Folder", CoreGui)
+    espFolder.Name = "LHubESP"
+
+    local function clearESP()
+        for _, child in pairs(espFolder:GetChildren()) do
+            child:Destroy()
+        end
+    end
+
+    local function updateESP()
+        clearESP()
+        if not isEspOn then return end
+
+        local searchArea = workspace:FindFirstChild("WorldSea") or workspace
+
+        for _, obj in pairs(searchArea:GetDescendants()) do
+            if obj:IsA("Model") and obj:GetAttribute("isFish") == true then
+                local adorneePart = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart")
+                if adorneePart then
+                    local curHP = obj:GetAttribute("CurHP")
+                    if curHP and curHP > 0 then
+                        local fishID = obj:GetAttribute("FishID") or obj.Name
+                        local fishRarity = 0
+                        local fishName = "Unknown"
+                        
+                        if ResFish[fishID] then
+                            fishRarity = tonumber(ResFish[fishID].Rarity) or 0
+                            fishName = ResFish[fishID].Name or obj.Name
+                        end
+                        
+                        if fishRarity >= 5 then
+                            local billboard = Instance.new("BillboardGui")
+                            billboard.Name = fishID
+                            billboard.Adornee = adorneePart
+                            billboard.Size = UDim2.new(0, 200, 0, 50)
+                            billboard.StudsOffset = Vector3.new(0, 2, 0)
+                            billboard.AlwaysOnTop = true
+                            
+                            local textLabel = Instance.new("TextLabel", billboard)
+                            textLabel.Size = UDim2.new(1, 0, 1, 0)
+                            textLabel.BackgroundTransparency = 1
+                            
+                            if fishRarity == 8 then
+                                textLabel.TextColor3 = Color3.fromRGB(255, 0, 0)
+                                textLabel.Text = "[BOSS] " .. fishName .. "\nHP: " .. math.floor(curHP)
+                            elseif fishRarity == 7 then
+                                textLabel.TextColor3 = Color3.fromRGB(255, 0, 255)
+                                textLabel.Text = "[SEC] " .. fishName .. "\nHP: " .. math.floor(curHP)
+                            else
+                                textLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
+                                textLabel.Text = "[R" .. fishRarity .. "] " .. fishName
+                            end
+                            
+                            textLabel.Font = Enum.Font.GothamBold
+                            textLabel.TextSize = 12
+                            textLabel.TextStrokeTransparency = 0.2
+                            
+                            billboard.Parent = espFolder
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    task.spawn(function()
+        while task.wait(1) do
+            if isEspOn then updateESP() end
+        end
+    end)
+
+    EspCheckBtn.MouseButton1Click:Connect(function()
+        isEspOn = not isEspOn
+        if isEspOn then
+            EspCheckBtn.Text = "✅ ESP Fish (Rarity 5+)"
+            EspCheckBtn.TextColor3 = Color3.fromRGB(0, 255, 120)
+            updateESP()
+        else
+            EspCheckBtn.Text = "⬜ ESP Fish (Rarity 5+)"
+            EspCheckBtn.TextColor3 = Color3.fromRGB(200, 200, 200)
+            clearESP()
+        end
+    end)
+
+    -- ========================================================
+    -- LOGIKA CORE: AUTO FARM & SELL (SUPER ROBUST)
+    -- ========================================================
     local isFarming = false
     local isAutoSelling = false
     local farmConnection = nil
@@ -367,6 +465,10 @@ local function loadLHubMain()
     local ATTACK_DELAY = 0.25
     local lastAttack = 0
     
+    local stuckBlacklist = {}
+    local currentTarget = nil
+    local targetHitCount = 0
+
     local auraVisual = Instance.new("Part")
     auraVisual.Shape = Enum.PartType.Cylinder
     auraVisual.Material = Enum.Material.ForceField
@@ -397,33 +499,63 @@ local function loadLHubMain()
         local tool = character:FindFirstChildOfClass("Tool")
         local range = tonumber(RangeInp.Text) or 80
 
-        if tool and string.match(tool.Name, "Harpoon") then
+        -- BUG FIX UTAMA: Tidak ada lagi cek nama "Harpoon" atau cek "Handle" ketat.
+        -- Asal lagi pegang Tool (senjata manapun), langsung sikat!
+        if tool then
             if tick() - lastAttack >= ATTACK_DELAY then
                 local bestFish = nil
-                local highestRarity = 0
+                local highestRarity = -1
                 local closestDistance = math.huge
                 local bestFishPos = nil
                 
-                for _, obj in pairs(workspace:GetDescendants()) do
-                    if (obj:IsA("Model") or obj:IsA("BasePart")) and obj.Parent ~= nil and ResFish[obj.Name] then
-                        local fishPos = obj:GetPivot().Position
-                        local distance = (fishPos - rootPart.Position).Magnitude
+                -- Area pencarian fleksibel
+                local searchArea = workspace:FindFirstChild("WorldSea") or workspace
+                
+                for _, obj in pairs(searchArea:GetDescendants()) do
+                    if (obj:IsA("Model") or obj:IsA("BasePart")) and obj.Parent ~= nil then
                         
-                        if distance <= range then
-                            local fishRarity = tonumber(ResFish[obj.Name].Rarity) or 0
+                        local isFishAttr = obj:GetAttribute("isFish")
+                        local fishID = obj:GetAttribute("FishID") or obj.Name
+                        
+                        -- Validasi ganda: Pastikan itu entitas ikan (lewat attribute atau database ResFish)
+                        if isFishAttr == true or ResFish[fishID] then
+                            local curHP = obj:GetAttribute("CurHP")
                             
-                            if useBestRarity then
-                                if fishRarity > highestRarity then
-                                    highestRarity = fishRarity
-                                    bestFish = obj
-                                    bestFishPos = fishPos
-                                end
-                            else
-                                if selectedRarityNumber == 0 or fishRarity == selectedRarityNumber then
-                                    if distance < closestDistance then
-                                        closestDistance = distance
-                                        bestFish = obj
-                                        bestFishPos = fishPos
+                            -- Cek Darah: Abaikan ikan mati, tapi kalau atributnya ga ada anggap aja masih hidup
+                            if curHP == nil or curHP > 0 then
+                                if not stuckBlacklist[obj] or tick() > stuckBlacklist[obj] then
+                                    
+                                    local fishPos = obj:GetPivot().Position
+                                    local distance = (fishPos - rootPart.Position).Magnitude
+                                    
+                                    if distance <= range then
+                                        local fishRarity = 0
+                                        if ResFish[fishID] then
+                                            fishRarity = tonumber(ResFish[fishID].Rarity) or 0
+                                        end
+                                        
+                                        if useBestRarity then
+                                            if fishRarity > highestRarity then
+                                                highestRarity = fishRarity
+                                                closestDistance = distance
+                                                bestFish = obj
+                                                bestFishPos = fishPos
+                                            elseif fishRarity == highestRarity then
+                                                if distance < closestDistance then
+                                                    closestDistance = distance
+                                                    bestFish = obj
+                                                    bestFishPos = fishPos
+                                                end
+                                            end
+                                        else
+                                            if selectedRarityNumber == 0 or fishRarity == selectedRarityNumber then
+                                                if distance < closestDistance then
+                                                    closestDistance = distance
+                                                    bestFish = obj
+                                                    bestFishPos = fishPos
+                                                end
+                                            end
+                                        end
                                     end
                                 end
                             end
@@ -434,7 +566,21 @@ local function loadLHubMain()
                 if bestFish and bestFishPos then
                     lastAttack = tick()
                     
+                    if currentTarget == bestFish then
+                        targetHitCount = targetHitCount + 1
+                        if targetHitCount >= 15 then -- Toleransi anti-stuck dilebarin jadi sekitar 3.5 detik
+                            stuckBlacklist[bestFish] = tick() + 5 
+                            targetHitCount = 0
+                            currentTarget = nil
+                            return 
+                        end
+                    else
+                        currentTarget = bestFish
+                        targetHitCount = 1
+                    end
+
                     for i = 1, BURST_AMOUNT do
+                        -- Fire Remote
                         FireRE:FireServer(unpack({
                             "Fire",
                             {
@@ -446,8 +592,9 @@ local function loadLHubMain()
                             }
                         }))
                         
+                        -- Hit Remote (Dengan Micro-delay supaya gak nge-jam)
                         task.spawn(function()
-                            task.wait(0.02)
+                            task.wait(0.05)
                             FireRE:FireServer(unpack({
                                 "Hit",
                                 {
@@ -458,6 +605,9 @@ local function loadLHubMain()
                             }))
                         end)
                     end
+                else
+                    currentTarget = nil
+                    targetHitCount = 0
                 end
             end
         end
@@ -498,6 +648,7 @@ local function loadLHubMain()
         if isFarming then
             StartBtn.Text = "STOP AURA"
             StartBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
+            targetHitCount = 0 
             farmConnection = RunService.RenderStepped:Connect(function()
                 updateVisual()
                 doAutoFarm()
@@ -533,6 +684,7 @@ local function loadLHubMain()
         end
     end)
 
+    -- Inisialisasi Awal UI
     tabs[1].Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
     tabs[1].Btn.BackgroundColor3 = Color3.fromRGB(0, 120, 210)
     tabs[1].Frame.Visible = true
@@ -541,6 +693,7 @@ local function loadLHubMain()
         if farmConnection then farmConnection:Disconnect() end
         if auraVisual then auraVisual:Destroy() end
         isAutoSelling = false
+        clearESP()
         ScreenGui:Destroy() 
     end)
 end
