@@ -1,5 +1,5 @@
 -- ========================================================
--- L HUB | SPEAR FISHING [NEW BOSS & ESP] v2.2 (ANTI-LAG)
+-- L HUB | SPEAR FISHING [NEW BOSS & ESP] v2.1
 -- ========================================================
 
 local Players = game:GetService("Players")
@@ -222,7 +222,7 @@ local function loadLHubMain()
     InfoText.Size = UDim2.new(1, 0, 1, 0)
     InfoText.BackgroundTransparency = 1
     InfoText.RichText = true
-    InfoText.Text = "✨ <b>FITUR L HUB v2.2 (ANTI LAG):</b>\n\n" ..
+    InfoText.Text = "✨ <b>FITUR L HUB v2.1:</b>\n\n" ..
                     "✔️ Auto Farm\n" ..
                     "✔️ Auto Sell\n" ..
                     "✔️ Fish ESP (ESP Bos Only)\n" ..
@@ -460,6 +460,7 @@ local function loadLHubMain()
     -- ========================================================
     local isFarming = false
     local isAutoSelling = false
+    local farmConnection = nil
     local BURST_AMOUNT = 5
     local ATTACK_DELAY = 0.25
     local lastAttack = 0
@@ -498,6 +499,8 @@ local function loadLHubMain()
         local tool = character:FindFirstChildOfClass("Tool")
         local range = tonumber(RangeInp.Text) or 80
 
+        -- BUG FIX UTAMA: Tidak ada lagi cek nama "Harpoon" atau cek "Handle" ketat.
+        -- Asal lagi pegang Tool (senjata manapun), langsung sikat!
         if tool then
             if tick() - lastAttack >= ATTACK_DELAY then
                 local bestFish = nil
@@ -505,6 +508,7 @@ local function loadLHubMain()
                 local closestDistance = math.huge
                 local bestFishPos = nil
                 
+                -- Area pencarian fleksibel
                 local searchArea = workspace:FindFirstChild("WorldSea") or workspace
                 
                 for _, obj in pairs(searchArea:GetDescendants()) do
@@ -513,9 +517,11 @@ local function loadLHubMain()
                         local isFishAttr = obj:GetAttribute("isFish")
                         local fishID = obj:GetAttribute("FishID") or obj.Name
                         
+                        -- Validasi ganda: Pastikan itu entitas ikan (lewat attribute atau database ResFish)
                         if isFishAttr == true or ResFish[fishID] then
                             local curHP = obj:GetAttribute("CurHP")
                             
+                            -- Cek Darah: Abaikan ikan mati, tapi kalau atributnya ga ada anggap aja masih hidup
                             if curHP == nil or curHP > 0 then
                                 if not stuckBlacklist[obj] or tick() > stuckBlacklist[obj] then
                                     
@@ -562,7 +568,7 @@ local function loadLHubMain()
                     
                     if currentTarget == bestFish then
                         targetHitCount = targetHitCount + 1
-                        if targetHitCount >= 15 then 
+                        if targetHitCount >= 15 then -- Toleransi anti-stuck dilebarin jadi sekitar 3.5 detik
                             stuckBlacklist[bestFish] = tick() + 5 
                             targetHitCount = 0
                             currentTarget = nil
@@ -574,6 +580,7 @@ local function loadLHubMain()
                     end
 
                     for i = 1, BURST_AMOUNT do
+                        -- Fire Remote
                         FireRE:FireServer(unpack({
                             "Fire",
                             {
@@ -585,6 +592,7 @@ local function loadLHubMain()
                             }
                         }))
                         
+                        -- Hit Remote (Dengan Micro-delay supaya gak nge-jam)
                         task.spawn(function()
                             task.wait(0.05)
                             FireRE:FireServer(unpack({
@@ -634,9 +642,6 @@ local function loadLHubMain()
         end
     end
 
-    -- ========================================================
-    -- FIX ANTI LAG (MENGGANTI RENDERSTEPPED KE TASK.SPAWN)
-    -- ========================================================
     StartBtn.MouseButton1Click:Connect(function()
         isFarming = not isFarming
         DropdownScroll.Visible = false 
@@ -644,18 +649,17 @@ local function loadLHubMain()
             StartBtn.Text = "STOP AURA"
             StartBtn.BackgroundColor3 = Color3.fromRGB(220, 50, 50)
             targetHitCount = 0 
-            
-            -- Pake while wait() biar CPU gak meledak pas diobfuscate
-            task.spawn(function()
-                while isFarming do
-                    updateVisual()
-                    doAutoFarm()
-                    task.wait(0.1) -- Jeda 0.1 detik (Sangat ngebantu kurangi ngelag)
-                end
+            farmConnection = RunService.RenderStepped:Connect(function()
+                updateVisual()
+                doAutoFarm()
             end)
         else
             StartBtn.Text = "START AURA"
             StartBtn.BackgroundColor3 = Color3.fromRGB(0, 120, 210)
+            if farmConnection then
+                farmConnection:Disconnect()
+                farmConnection = nil
+            end
             updateVisual()
         end
     end)
@@ -680,12 +684,13 @@ local function loadLHubMain()
         end
     end)
 
+    -- Inisialisasi Awal UI
     tabs[1].Btn.TextColor3 = Color3.fromRGB(255, 255, 255)
     tabs[1].Btn.BackgroundColor3 = Color3.fromRGB(0, 120, 210)
     tabs[1].Frame.Visible = true
     
     CloseBtn.MouseButton1Click:Connect(function() 
-        isFarming = false 
+        if farmConnection then farmConnection:Disconnect() end
         if auraVisual then auraVisual:Destroy() end
         isAutoSelling = false
         clearESP()
